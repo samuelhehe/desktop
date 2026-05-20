@@ -198,6 +198,12 @@ export function buildDefaultMenu({
         accelerator: 'CmdOrCtrl+B',
         click: emit('show-branches'),
       },
+      {
+        label: __DARWIN__ ? 'Show Worktrees List' : 'Show &worktrees list',
+        id: 'show-worktrees-list',
+        accelerator: 'CmdOrCtrl+Alt+W',
+        click: emit('show-worktrees'),
+      },
       separator,
       {
         label: __DARWIN__ ? 'Go to Summary' : 'Go to &Summary',
@@ -377,6 +383,11 @@ export function buildDefaultMenu({
       },
       separator,
       {
+        label: __DARWIN__ ? 'Manage Worktrees…' : 'Manage &worktrees…',
+        id: 'repository-manage-worktrees',
+        click: emit('show-worktrees'),
+      },
+      {
         label: __DARWIN__ ? 'Repository Settings…' : 'Repository &settings…',
         id: 'show-repository-settings',
         click: emit('show-repository-settings'),
@@ -402,6 +413,12 @@ export function buildDefaultMenu({
       id: 'delete-branch',
       accelerator: 'CmdOrCtrl+Shift+D',
       click: emit('delete-branch'),
+    },
+    {
+      label: __DARWIN__ ? 'Manage Worktrees…' : 'Manage &worktrees…',
+      id: 'manage-worktrees',
+      accelerator: 'CmdOrCtrl+Shift+W',
+      click: emit('show-worktrees'),
     },
     separator,
     {

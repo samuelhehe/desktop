@@ -27,6 +27,7 @@ import { ISecretScanResult } from '../ui/secret-scanning/push-protection-error-d
 import { BypassReasonType } from '../ui/secret-scanning/bypass-push-protection-dialog'
 import { TerminalOutput, TerminalOutputListener } from '../lib/git'
 import type { IBYOKModel, IBYOKProvider } from '../lib/copilot/byok'
+import { IWorktree } from '../lib/git/worktree'
 
 export enum PopupType {
   RenameBranch = 'RenameBranch',
@@ -111,6 +112,9 @@ export enum PopupType {
   EditCopilotBYOKProvider = 'EditCopilotBYOKProvider',
   EditCopilotBYOKModel = 'EditCopilotBYOKModel',
   ConfirmDeleteCopilotBYOKProvider = 'ConfirmDeleteCopilotBYOKProvider',
+  CreateWorktree = 'CreateWorktree',
+  DeleteWorktree = 'DeleteWorktree',
+  WorktreeDetails = 'WorktreeDetails',
 }
 
 interface IBasePopup {
@@ -178,6 +182,23 @@ export type PopupDetail =
       repository: Repository
       initialName?: string
       targetCommit?: CommitOneLine
+    }
+  | {
+      type: PopupType.CreateWorktree
+      repository: Repository
+      onCreated?: () => void
+    }
+  | {
+      type: PopupType.DeleteWorktree
+      repository: Repository
+      worktree: IWorktree
+      onDeleted?: () => void
+    }
+  | {
+      type: PopupType.WorktreeDetails
+      repository: Repository
+      worktree: IWorktree
+      onChanged?: () => void
     }
   | {
       type: PopupType.SignIn

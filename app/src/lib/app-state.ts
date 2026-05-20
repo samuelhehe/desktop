@@ -427,6 +427,7 @@ export enum FoldoutType {
   AppMenu,
   AddMenu,
   PushPull,
+  Worktree,
 }
 
 export type AppMenuFoldout = {
@@ -444,12 +445,17 @@ export type BranchFoldout = {
   type: FoldoutType.Branch
 }
 
+export type WorktreeFoldout = {
+  type: FoldoutType.Worktree
+}
+
 export type Foldout =
   | { type: FoldoutType.Repository }
   | { type: FoldoutType.AddMenu }
   | BranchFoldout
   | AppMenuFoldout
   | { type: FoldoutType.PushPull }
+  | WorktreeFoldout
 
 export enum RepositorySectionTab {
   Changes,

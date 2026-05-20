@@ -38,6 +38,7 @@ import {
 import { PullRequestQuickView } from '../pull-request-quick-view'
 import { Emoji } from '../../lib/emoji'
 import classNames from 'classnames'
+import { IWorktreesActions, WorktreesContainer } from '../worktrees'
 
 interface IBranchesContainerProps {
   readonly dispatcher: Dispatcher
@@ -77,6 +78,7 @@ interface IBranchesContainerState {
     pr: PullRequest
     prListItemTop: number
   } | null
+  readonly worktreeCount: number
 }
 
 /** The unified Branches and Pull Requests component. */
@@ -84,6 +86,7 @@ export class BranchesContainer extends React.Component<
   IBranchesContainerProps,
   IBranchesContainerState
 > {
+  private worktreesActions: IWorktreesActions | null = null
   public static getDerivedStateFromProps(
     props: IBranchesContainerProps,
     state: IBranchesContainerProps
@@ -109,6 +112,7 @@ export class BranchesContainer extends React.Component<
       currentPullRequest: props.currentPullRequest,
       branchFilterText: '',
       pullRequestBeingViewed: null,
+      worktreeCount: 0,
     }
   }
 
@@ -164,8 +168,33 @@ export class BranchesContainer extends React.Component<
     this.clearPullRequestQuickViewTimer()
   }
 
+  private getVisibleTabs(): ReadonlyArray<BranchesTab> {
+    const tabs: BranchesTab[] = [BranchesTab.Branches]
+
+    if (this.props.repository.gitHubRepository) {
+      tabs.push(BranchesTab.PullRequests)
+    }
+
+    tabs.push(BranchesTab.Worktrees)
+
+    return tabs
+  }
+
+  private tabIndexToBranchesTab(index: number): BranchesTab {
+    return this.getVisibleTabs()[index]
+  }
+
+  private branchesTabToTabIndex(tab: BranchesTab): number {
+    const index = this.getVisibleTabs().indexOf(tab)
+    return index === -1 ? 0 : index
+  }
+
   private renderMergeButtonRow() {
-    const { currentBranch } = this.props
+    const { currentBranch, selectedTab } = this.props
+
+    if (selectedTab === BranchesTab.Worktrees) {
+      return null
+    }
 
     // This could happen if HEAD is detached, in that
     // case it's better to not render anything at all.
@@ -198,23 +227,63 @@ export class BranchesContainer extends React.Component<
   }
 
   private renderTabBar() {
-    if (!this.props.repository.gitHubRepository) {
+    const hasGitHubRepository = this.props.repository.gitHubRepository !== null
+    const isWorktreesTab = this.props.selectedTab === BranchesTab.Worktrees
+
+    return (
+      <div className="branches-tab-bar-row">
+        <TabBar
+          onTabClicked={this.onTabClicked}
+          selectedIndex={this.branchesTabToTabIndex(this.props.selectedTab)}
+          allowDragOverSwitching={true}
+        >
+          <span id="branches-tab">Branches</span>
+          {hasGitHubRepository ? (
+            <span id="pull-requests-tab" className="pull-request-tab">
+              {__DARWIN__ ? 'Pull Requests' : 'Pull requests'}
+              {this.renderOpenPullRequestsBubble()}
+            </span>
+          ) : null}
+          <span id="worktrees-tab" className="worktrees-tab">
+            Worktrees
+            {this.renderWorktreeCountBubble()}
+          </span>
+        </TabBar>
+        {isWorktreesTab ? (
+          <button
+            type="button"
+            className="worktrees-tab-create-button"
+            onClick={this.onWorktreesCreateClick}
+            title={__DARWIN__ ? 'Create Worktree' : 'Create worktree'}
+            aria-label={__DARWIN__ ? 'Create Worktree' : 'Create worktree'}
+          >
+            <Octicon symbol={octicons.plus} />
+          </button>
+        ) : null}
+      </div>
+    )
+  }
+
+  private renderWorktreeCountBubble() {
+    if (this.state.worktreeCount <= 0) {
       return null
     }
 
-    return (
-      <TabBar
-        onTabClicked={this.onTabClicked}
-        selectedIndex={this.props.selectedTab}
-        allowDragOverSwitching={true}
-      >
-        <span id="branches-tab">Branches</span>
-        <span id="pull-requests-tab" className="pull-request-tab">
-          {__DARWIN__ ? 'Pull Requests' : 'Pull requests'}
-          {this.renderOpenPullRequestsBubble()}
-        </span>
-      </TabBar>
-    )
+    return <span className="count">{this.state.worktreeCount}</span>
+  }
+
+  private onWorktreesCreateClick = () => {
+    this.worktreesActions?.create()
+  }
+
+  private onRegisterWorktreesActions = (actions: IWorktreesActions) => {
+    this.worktreesActions = actions
+  }
+
+  private onWorktreeCountChange = (count: number) => {
+    if (this.state.worktreeCount !== count) {
+      this.setState({ worktreeCount: count })
+    }
   }
 
   private renderBranch = (
@@ -240,12 +309,14 @@ export class BranchesContainer extends React.Component<
   }
 
   private renderSelectedTab() {
-    const { selectedTab, repository } = this.props
+    const { selectedTab } = this.props
 
     const ariaLabelledBy =
-      selectedTab === BranchesTab.Branches || !repository.gitHubRepository
+      selectedTab === BranchesTab.Branches
         ? 'branches-tab'
-        : 'pull-requests-tab'
+        : selectedTab === BranchesTab.PullRequests
+        ? 'pull-requests-tab'
+        : 'worktrees-tab'
 
     return (
       <div
@@ -261,7 +332,11 @@ export class BranchesContainer extends React.Component<
   private renderSelectedTabContent() {
     let tab = this.props.selectedTab
 
-    if (!this.props.repository.gitHubRepository) {
+    // Pull requests require a GitHub remote; worktrees work for any git repo.
+    if (
+      !this.props.repository.gitHubRepository &&
+      tab === BranchesTab.PullRequests
+    ) {
       tab = BranchesTab.Branches
     }
 
@@ -294,6 +369,16 @@ export class BranchesContainer extends React.Component<
       case BranchesTab.PullRequests: {
         return this.renderPullRequests()
       }
+      case BranchesTab.Worktrees:
+        return (
+          <WorktreesContainer
+            repository={this.props.repository}
+            dispatcher={this.props.dispatcher}
+            allBranches={this.props.allBranches}
+            onRegisterActions={this.onRegisterWorktreesActions}
+            onWorktreeCountChange={this.onWorktreeCountChange}
+          />
+        )
       default:
         return assertNever(tab, `Unknown Branches tab: ${tab}`)
     }
@@ -406,8 +491,8 @@ export class BranchesContainer extends React.Component<
     )
   }
 
-  private onTabClicked = (tab: BranchesTab) => {
-    this.props.dispatcher.changeBranchesTab(tab)
+  private onTabClicked = (tabIndex: number) => {
+    this.props.dispatcher.changeBranchesTab(this.tabIndexToBranchesTab(tabIndex))
   }
 
   private onMergeClick = () => {

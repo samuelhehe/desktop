@@ -34,6 +34,7 @@ import {
   isRepositoryWithGitHubRepository,
 } from '../models/repository'
 import { Branch } from '../models/branch'
+import { BranchesTab } from '../models/branches-tab'
 import { PreferencesTab } from '../models/preferences'
 import { findItemByAccessKey, itemIsSelectable } from '../models/app-menu'
 import { Account, isDotComAccount } from '../models/account'
@@ -82,6 +83,11 @@ import { MissingRepository } from './missing-repository'
 import { AddExistingRepository, CreateRepository } from './add-repository'
 import { CloneRepository } from './clone-repository'
 import { CreateBranch } from './create-branch'
+import {
+  CreateWorktree,
+  DeleteWorktree,
+  WorktreeDetails,
+} from './worktrees'
 import { SignIn } from './sign-in'
 import { InstallGit } from './install-git'
 import { EditorError } from './editor'
@@ -453,6 +459,8 @@ export class App extends React.Component<IAppProps, IAppState> {
         return this.showCreateBranch()
       case 'show-branches':
         return this.showBranches()
+      case 'show-worktrees':
+        return this.showWorktrees()
       case 'remove-repository':
         return this.removeRepository(this.getRepository())
       case 'create-repository':
@@ -934,6 +942,25 @@ export class App extends React.Component<IAppProps, IAppState> {
       this.state.currentFoldout.type === FoldoutType.Branch
     ) {
       return this.props.dispatcher.closeFoldout(FoldoutType.Branch)
+    }
+
+    this.props.dispatcher.changeBranchesTab(BranchesTab.Branches)
+    return this.props.dispatcher.showFoldout({ type: FoldoutType.Branch })
+  }
+
+  private showWorktrees() {
+    const state = this.state.selectedState
+    if (state == null || state.type !== SelectionType.Repository) {
+      return
+    }
+
+    this.props.dispatcher.changeBranchesTab(BranchesTab.Worktrees)
+
+    if (
+      this.state.currentFoldout &&
+      this.state.currentFoldout.type === FoldoutType.Branch
+    ) {
+      return
     }
 
     return this.props.dispatcher.showFoldout({ type: FoldoutType.Branch })
@@ -1711,6 +1738,40 @@ export class App extends React.Component<IAppProps, IAppState> {
           />
         )
       }
+      case PopupType.CreateWorktree: {
+        const state = this.props.repositoryStateManager.get(popup.repository)
+
+        return (
+          <CreateWorktree
+            key="create-worktree"
+            repository={popup.repository}
+            branches={state.branchesState.allBranches}
+            onDismissed={onPopupDismissedFn}
+            onCreated={popup.onCreated}
+          />
+        )
+      }
+      case PopupType.DeleteWorktree:
+        return (
+          <DeleteWorktree
+            key="delete-worktree"
+            repository={popup.repository}
+            worktree={popup.worktree}
+            onDismissed={onPopupDismissedFn}
+            onDeleted={popup.onDeleted}
+          />
+        )
+      case PopupType.WorktreeDetails:
+        return (
+          <WorktreeDetails
+            key="worktree-details"
+            repository={popup.repository}
+            worktree={popup.worktree}
+            dispatcher={this.props.dispatcher}
+            onDismissed={onPopupDismissedFn}
+            onChanged={popup.onChanged}
+          />
+        )
       case PopupType.InstallGit:
         return (
           <InstallGit
