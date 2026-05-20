@@ -1,8 +1,78 @@
 # [GitHub Desktop](https://desktop.github.com)
 
-[GitHub Desktop](https://desktop.github.com/) is an open-source [Electron](https://www.electronjs.org/)-based
-GitHub app. It is written in [TypeScript](https://www.typescriptlang.org) and
-uses [React](https://reactjs.org/).
+基于上游 [GitHub Desktop](https://desktop.github.com/) 的 fork，在保留原有 Git / GitHub 工作流的基础上，增加了 **Git worktree（工作树）** 的可视化管理能力。
+
+[GitHub Desktop](https://desktop.github.com/) 本身是开源的 [Electron](https://www.electronjs.org/) 应用，使用 [TypeScript](https://www.typescriptlang.org) 与 [React](https://reactjs.org/) 构建。
+
+## Worktree 功能（本 fork 新增）
+
+Git worktree 允许在同一仓库下同时检出多个分支到不同目录，便于并行开发、对比改动或在不同功能分支间切换，而无需反复 `stash` / `checkout`。
+
+### 功能概览
+
+| 能力 | 说明 |
+|------|------|
+| 列表与计数 | 在分支侧栏新增 **Worktrees** 标签页，展示当前仓库下所有 worktree（含主工作树），标签上显示数量气泡 |
+| 创建 | 选择已有分支或填写 commit，指定目录路径；选分支时可自动建议路径（`仓库名-分支名`，`/` 替换为 `-`） |
+| 删除 | 非主 worktree 可删除；支持强制删除（已锁定或未提交变更时） |
+| 详情 | 查看分支、commit、路径、锁定状态；可锁定 / 解锁 |
+| 切换 | 将 linked worktree 的路径作为本地仓库添加到 Desktop，便于在该目录继续操作 |
+| 分支修剪安全 | 后台分支清理会跳过已在任意 worktree 中检出的分支，避免误删 |
+
+### 使用方式
+
+1. 打开仓库后，点击左侧 **Current Branch** 展开分支面板。
+2. 切换到 **Worktrees** 标签页。
+3. 点击标签栏右侧 **+** 创建 worktree，或在列表项上使用 **详情** / **删除**。
+
+**菜单与快捷键**
+
+| 入口 | 位置 | 快捷键 |
+|------|------|--------|
+| 显示 worktree 列表 | View → Show Worktrees List | `Cmd/Ctrl+Alt+W` |
+| 管理 worktree | Branch → Manage Worktrees… | `Cmd/Ctrl+Shift+W` |
+| 管理 worktree | Repository → Manage Worktrees… | — |
+
+以上菜单项会打开分支折叠面板并定位到 **Worktrees** 标签。
+
+### 创建 worktree 的三种模式
+
+创建对话框对应 `git worktree add` 的几种用法：
+
+- **仅分支**：在指定路径检出已有分支（`git worktree add <path> <branch>`）。
+- **分支 + Commit**：在指定 commit 上创建新分支并检出（`git worktree add -b <branch> <path> <commit>`）。
+- **仅 Commit**：在指定路径以 detached HEAD 检出某 commit（`git worktree add <path> <commit>`）。
+
+选择分支后，若路径为空，会自动填充建议路径（与仓库同级的 `仓库名-分支名` 目录）。
+
+### 实现结构（便于二次开发）
+
+```
+app/src/lib/git/worktree.ts          # Git 封装：list / add / remove / lock / unlock / prune
+app/src/ui/worktrees/                # UI：列表、创建、删除、详情、容器
+app/src/ui/branches/branches-container.tsx  # Worktrees 标签页与 + 按钮
+app/src/lib/stores/helpers/branch-pruner.ts   # 修剪时排除 worktree 已检出分支
+app/styles/ui/_worktrees.scss        # worktree 相关样式
+```
+
+**Git 层**（`worktree.ts`）
+
+- `getWorktrees`：解析 `git worktree list --porcelain`，必要时在 worktree 目录内 `rev-parse` 补全分支名。
+- `getWorktreeCheckedOutBranches`：供分支修剪使用，收集所有 worktree 中检出的分支。
+- `createWorktree` / `removeWorktree` / `lockWorktree` / `unlockWorktree` / `pruneWorktrees`：与 Git CLI 一一对应。
+
+**UI 层**
+
+- `WorktreesContainer`：加载列表、注册创建动作、弹出 Create / Delete / Details 对话框。
+- `CreateWorktree` / `DeleteWorktree` / `WorktreeDetails`：三个弹窗组件。
+- `WorktreeList` / `WorktreeListItem`：主 worktree 显示 **Main** 徽章，已锁定显示 **Locked**，主 worktree 不可删除。
+
+### 要求与限制
+
+- 需要 Git 2.5+（`git worktree` 子命令）。
+- 同一分支不能同时在多个 worktree 中检出（Git 固有限制）；创建时若分支已被占用，Git 会返回错误并在对话框中展示。
+- **Prune worktrees**（`git worktree prune`）已在底层实现，尚未暴露为独立 UI 操作。
+- Worktree 标签页对任意 Git 仓库可用，不依赖 GitHub 远程（与 Pull Requests 标签不同）。
 
 <picture>
   <source
